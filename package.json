@@ -8,12 +8,14 @@
   "scripts": {
     "server": "node server/server.js",
     "client": "electron .",
+    "client:classic": "electron . --classic",
     "steal": "node attack/steal.js",
     "replay": "node attack/replay.js",
     "test": "node --test"
   },
   "dependencies": {
-    "express": "^5.3.0"
+    "express": "^5.3.0",
+    "jose": "^6.2.19"
   },
   "devDependencies": {
     "electron": "^45.5.0"
