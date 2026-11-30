@@ -1,0 +1,21 @@
+{
+  "name": "tokenanchor",
+  "productName": "TokenAnchor",
+  "version": "0.1.0",
+  "private": true,
+  "description": "Device-bound session tokens for desktop apps (TPM + signed challenges)",
+  "main": "client/main.js",
+  "scripts": {
+    "server": "node server/server.js",
+    "client": "electron .",
+    "steal": "node attack/steal.js",
+    "replay": "node attack/replay.js",
+    "test": "node --test"
+  },
+  "dependencies": {
+    "express": "^5.3.0"
+  },
+  "devDependencies": {
+    "electron": "^45.5.0"
+  }
+}

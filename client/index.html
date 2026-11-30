@@ -1,0 +1,36 @@
+<!doctype html>
+<html>
+<head>
+  <meta charset="utf-8">
+  <!-- CSP: only scripts from our own files may run (blocks injected inline scripts). -->
+  <meta http-equiv="Content-Security-Policy" content="default-src 'self'; style-src 'self' 'unsafe-inline'">
+  <title>TokenAnchor Chat</title>
+  <style>
+    body { margin: 0; height: 100vh; display: flex; flex-direction: column; font: 14px system-ui; background: #313338; color: #dbdee1; }
+    form { display: flex; gap: 8px; padding: 12px; }
+    input { flex: 1; padding: 8px; border: 0; border-radius: 4px; background: #383a40; color: inherit; }
+    button { padding: 8px 12px; border: 0; border-radius: 4px; background: #5865f2; color: #fff; cursor: pointer; }
+    header { display: flex; justify-content: space-between; align-items: center; padding: 8px 12px; background: #2b2d31; }
+    #chat { flex: 1; display: flex; flex-direction: column; min-height: 0; }
+    #log { flex: 1; overflow-y: auto; margin: 0; padding: 12px; list-style: none; }
+    #log li { padding: 2px 0; }
+    #log b { color: #fff; margin-right: 6px; }
+    #err { color: #f23f43; margin: 0 12px; }
+    [hidden] { display: none !important; }
+  </style>
+</head>
+<body>
+  <form id="login">
+    <input id="user" placeholder="user (alice / bob)" required>
+    <input id="pass" type="password" placeholder="password" required>
+    <button>Log in</button>
+  </form>
+  <section id="chat" hidden>
+    <header><span>Logged in as <b id="me"></b></span><button id="logout">Log out</button></header>
+    <ul id="log"></ul>
+    <form id="send"><input id="text" placeholder="Message" maxlength="500" autocomplete="off"><button>Send</button></form>
+  </section>
+  <p id="err"></p>
+  <script src="renderer.js"></script>
+</body>
+</html>
