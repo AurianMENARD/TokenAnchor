@@ -10,7 +10,7 @@ const { once } = require('node:events');
 const { promisify } = require('node:util');
 const execFile = promisify(require('node:child_process').execFile);
 const app = require('./server');
-const { softwareKey, makeProof } = require('../client/keystore');
+const { softwareKey, tpmKey, makeProof } = require('../client/keystore');
 
 const ATTACK = path.join(__dirname, '..', 'attack');
 const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
@@ -117,6 +117,35 @@ test('step 2 - stolen session WITHOUT the device key is useless after expiry', a
   const attack = await stealAndReplay({ mode: 'protected', user: 'alice', sid, token });
   assert.equal(attack.code, 1, attack.stdout);
   assert.match(attack.stdout, /REJECTED: POST \/refresh -> HTTP 401/);
+});
+
+test('step 3 - TPM key: stolen session is rejected, real client keeps refreshing', async () => {
+  const name = 'TokenAnchor-test-e2e';
+  const key = tpmKey(name);
+  try {
+    const { sid, token } = await protectedLogin(key);
+    await sleep(2100);
+
+    // The stealer only finds session.json: a TPM key is not a file, there is nothing to copy.
+    const attack = await stealAndReplay({ mode: 'protected', user: 'alice', sid, token });
+    assert.equal(attack.code, 1, attack.stdout);
+    assert.match(attack.stdout, /REJECTED: POST \/refresh -> HTTP 401/);
+
+    // Meanwhile the real client, on the machine with the TPM, still refreshes fine.
+    assert.equal((await call('POST', '/refresh', { sid, proof: await refreshProof(key, sid) })).status, 200);
+
+    // HONEST LIMIT: malware still RUNNING on the victim's machine (here: another process)
+    // can ask the TPM to sign, so it can keep the session alive locally. What it can't do
+    // is copy the key and leave: the access ends when the malware is removed.
+    const n = await nonce();
+    const { stdout: localProof } = await execFile(process.execPath, ['-e', `
+      const { tpmKey, makeProof } = require(${JSON.stringify(path.join(__dirname, '..', 'client', 'keystore'))});
+      process.stdout.write(makeProof(tpmKey(${JSON.stringify(name)}), { purpose: 'refresh', sid: ${JSON.stringify(sid)}, nonce: ${JSON.stringify(n)} }));
+    `]);
+    assert.equal((await call('POST', '/refresh', { sid, proof: localProof })).status, 200);
+  } finally {
+    require('../native/build/Release/tpm.node').deleteKey(name);
+  }
 });
 
 test('step 2 - HONEST LIMIT: stolen session WITH the software key file still works', async () => {

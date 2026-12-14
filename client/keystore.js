@@ -2,8 +2,8 @@
 //
 // ⚠ INSECURE FALLBACK — softwareKey(): the private key is a plain file in %APPDATA%.
 // An infostealer copies it together with the session file and can then refresh the
-// session from any machine. It only exists for PCs without a TPM. Step 3 adds tpmKey(),
-// where the private key is created inside the TPM chip and can never be exported.
+// session from any machine. It only exists for PCs without a TPM. The secure option is
+// tpmKey(), where the private key is created inside the TPM chip and can never be exported.
 //
 // Every key object has the same shape, so the rest of the code doesn't care which one it is:
 //   { kind, publicJwk, sign(data: Buffer) -> Buffer (64-byte raw r||s ECDSA P-256 signature) }
@@ -29,6 +29,19 @@ function softwareKey(file) {
   };
 }
 
+// TPM key: generated inside the TPM chip by our native module (native/tpm.cc), never exportable.
+// Stealing files gives the attacker nothing: there is no key file to steal.
+function tpmKey(name = 'TokenAnchor-device') {
+  const tpm = require('../native/build/Release/tpm.node'); // throws if not built -> caller falls back
+  const xy = tpm.publicKey(name); // creates the key in the TPM on first use
+  return {
+    kind: 'TPM',
+    publicJwk: { kty: 'EC', crv: 'P-256', x: xy.subarray(0, 32).toString('base64url'), y: xy.subarray(32).toString('base64url') },
+    // The TPM signs a digest: we hash here, the chip signs. The private key never leaves it.
+    sign: (data) => tpm.sign(name, crypto.createHash('sha256').update(data).digest()),
+  };
+}
+
 // Builds a proof: a compact JWS (RFC 7515) signed by the device key,
 //   base64url(header) . base64url(payload) . base64url(signature)
 // The server verifies it with the standard `jose` library.
@@ -38,4 +51,4 @@ function makeProof(key, payload) {
   return `${input}.${key.sign(Buffer.from(input)).toString('base64url')}`;
 }
 
-module.exports = { softwareKey, makeProof };
+module.exports = { softwareKey, tpmKey, makeProof };

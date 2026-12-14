@@ -1,12 +1,13 @@
 // Electron MAIN process: has Node access, does all networking, and holds the token.
 // The page (renderer) never sees the token, so an XSS in the chat could not read it.
 //
-// Modes:  npm run client           -> protected (short tokens + signed challenges)
+// Modes:  npm run client           -> protected, TPM key (short tokens + signed challenges)
+//         npm run client:software  -> protected, INSECURE software key (fallback)
 //         npm run client:classic   -> classic (long-lived token, vulnerable)
 const { app, BrowserWindow, ipcMain } = require('electron');
 const fs = require('node:fs');
 const path = require('node:path');
-const { softwareKey, makeProof } = require('./keystore');
+const { softwareKey, tpmKey, makeProof } = require('./keystore');
 
 const MODE = process.argv.includes('--classic') ? 'classic' : 'protected';
 const SERVER = process.env.SERVER ?? 'http://127.0.0.1:3000';
@@ -15,6 +16,19 @@ const SERVER = process.env.SERVER ?? 'http://127.0.0.1:3000';
 const DIR = path.join(process.env.APPDATA, 'TokenAnchor');
 const SESSION_FILE = path.join(DIR, 'session.json');
 const KEY_FILE = path.join(DIR, 'device-key.json'); // ⚠ INSECURE software key (see keystore.js)
+
+// Device key (protected mode only): the TPM by default. Falls back to the INSECURE software
+// key if no TPM is usable, or when forced with --software-key (to demo the difference).
+let key = null;
+if (MODE === 'protected') {
+  try {
+    if (process.argv.includes('--software-key')) throw new Error('forced by --software-key');
+    key = tpmKey();
+  } catch (e) {
+    console.warn(`[TokenAnchor] TPM key unavailable (${e.message}) -> falling back to INSECURE software key`);
+    key = softwareKey(KEY_FILE);
+  }
+}
 
 let session = null;
 try { session = JSON.parse(fs.readFileSync(SESSION_FILE, 'utf8')); } catch { /* not logged in */ }
@@ -34,7 +48,7 @@ const request = (method, route, body) => fetch(SERVER + route, {
 // Protected mode: answer a fresh challenge with the device key to get a new access token.
 async function refresh() {
   const { nonce } = await (await request('GET', '/challenge')).json();
-  const proof = makeProof(softwareKey(KEY_FILE), { purpose: 'refresh', sid: session.sid, nonce });
+  const proof = makeProof(key, { purpose: 'refresh', sid: session.sid, nonce });
   const res = await request('POST', '/refresh', { sid: session.sid, proof });
   if (!res.ok) return; // the retried request will 401 and the UI goes back to login
   session.token = (await res.json()).token;
@@ -60,7 +74,6 @@ ipcMain.handle('login', async (_e, user, password) => {
     session = { mode: MODE, user, token };
   } else {
     // Prove we hold the device key by signing a server challenge; the server then records our public key.
-    const key = softwareKey(KEY_FILE);
     const { nonce } = await api('GET', '/challenge');
     const proof = makeProof(key, { purpose: 'login', nonce });
     const { sid, token } = await api('POST', '/login', { user, password, publicKey: key.publicJwk, proof });
@@ -84,7 +97,7 @@ app.whenReady().then(() => {
   const win = new BrowserWindow({
     width: 480,
     height: 640,
-    title: `TokenAnchor Chat (${MODE} mode)`,
+    title: `TokenAnchor Chat (${MODE} mode${key ? `, ${key.kind} key` : ''})`,
     webPreferences: { preload: path.join(__dirname, 'preload.js') },
   });
   win.on('page-title-updated', (e) => e.preventDefault()); // keep the mode visible in the title bar
