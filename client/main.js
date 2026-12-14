@@ -4,7 +4,7 @@
 // Modes:  npm run client           -> protected, TPM key (short tokens + signed challenges)
 //         npm run client:software  -> protected, INSECURE software key (fallback)
 //         npm run client:classic   -> classic (long-lived token, vulnerable)
-const { app, BrowserWindow, ipcMain } = require('electron');
+const { app, BrowserWindow, ipcMain, dialog } = require('electron');
 const fs = require('node:fs');
 const path = require('node:path');
 const { softwareKey, tpmKey, makeProof } = require('./keystore');
@@ -17,16 +17,17 @@ const DIR = path.join(process.env.APPDATA, 'TokenAnchor');
 const SESSION_FILE = path.join(DIR, 'session.json');
 const KEY_FILE = path.join(DIR, 'device-key.json'); // ⚠ INSECURE software key (see keystore.js)
 
-// Device key (protected mode only): the TPM by default. Falls back to the INSECURE software
-// key if no TPM is usable, or when forced with --software-key (to demo the difference).
+// Device key (protected mode only): the TPM. FAIL CLOSED: if the TPM is unusable we show an
+// error and stop, we never silently downgrade. The INSECURE software key is only used when
+// explicitly requested with --software-key (npm run client:software).
 let key = null;
+let tpmError = null;
 if (MODE === 'protected') {
-  try {
-    if (process.argv.includes('--software-key')) throw new Error('forced by --software-key');
-    key = tpmKey();
-  } catch (e) {
-    console.warn(`[TokenAnchor] TPM key unavailable (${e.message}) -> falling back to INSECURE software key`);
+  if (process.argv.includes('--software-key')) {
+    console.warn('[TokenAnchor] --software-key: using the INSECURE software key fallback');
     key = softwareKey(KEY_FILE);
+  } else {
+    try { key = tpmKey(); } catch (e) { tpmError = e.message; }
   }
 }
 
@@ -93,6 +94,12 @@ ipcMain.handle('logout', async () => {
 });
 
 app.whenReady().then(() => {
+  if (tpmError) {
+    dialog.showErrorBox('TPM unavailable', `Could not use the TPM: ${tpmError}\n\n`
+      + 'To run anyway with the INSECURE software key (stealable by an infostealer), start the app with:\n'
+      + 'npm run client:software');
+    return app.quit();
+  }
   // Electron defaults since v20 are the secure ones: contextIsolation on, nodeIntegration off, sandbox on.
   const win = new BrowserWindow({
     width: 480,
