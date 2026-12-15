@@ -12,6 +12,7 @@
     "client:software": "electron . --software-key",
     "steal": "node attack/steal.js",
     "replay": "node attack/replay.js",
+    "demo": "node attack/demo.js",
     "build:native": "node-gyp rebuild --directory=native",
     "test": "node --test"
   },

