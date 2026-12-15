@@ -3,6 +3,7 @@
   "productName": "TokenAnchor",
   "version": "0.1.0",
   "private": true,
+  "license": "MIT",
   "description": "Device-bound session tokens for desktop apps (TPM + signed challenges)",
   "main": "client/main.js",
   "scripts": {

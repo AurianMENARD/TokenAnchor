@@ -306,3 +306,7 @@ adapted to real applications or accounts.
 - [RFC 7515: JSON Web Signature](https://www.rfc-editor.org/rfc/rfc7515) and [RFC 7519: JSON Web Token](https://www.rfc-editor.org/rfc/rfc7519)
 - [RFC 8725: JSON Web Token Best Current Practices](https://www.rfc-editor.org/rfc/rfc8725)
 - [Microsoft: CNG Key Storage Providers](https://learn.microsoft.com/en-us/windows/win32/seccng/key-storage-and-retrieval)
+
+## License
+
+[MIT](LICENSE)
