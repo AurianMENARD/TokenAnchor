@@ -268,6 +268,31 @@ npm run replay            # attacker client; run it again after 30 s
 - **Production hardening:** HTTPS, persistent storage, rate limiting on `/login` and
   `/challenge`, asynchronous TPM signing so the UI thread never blocks.
 
+## How this project was built
+
+I built this project with an AI coding assistant, Claude (Anthropic), working under my
+direction. I led the project and made the decisions:
+
+- **Concept and scope.** I identified the problem (desktop apps' bearer session tokens harvested
+  by infostealers) and chose the approach: adapt DBSC and DPoP to a desktop app, with the
+  session bound to a TPM key.
+- **Architecture.** I defined the components: an Express server with short-lived tokens and
+  challenge-based renewal, a C++ native module driving the TPM through Windows CNG and the
+  Platform Crypto Provider, an Electron client with a vulnerable mode and a protected mode, and
+  an attack demo that replays stolen files from another client.
+- **Security requirements.** I set the rules: standard algorithms and libraries only
+  (ECDSA P-256, JWT, no custom crypto), a software-key fallback clearly marked as insecure,
+  attack scripts limited to this project, and an honest account of what the design does not
+  protect.
+- **Method.** I required the protocol and the threat model in writing before any code, then a
+  step-by-step build from the simplest piece to the hardest. Each step had to be proven by a test
+  and approved by me before the next one started.
+
+Claude wrote most of the code, tests and documentation, and proposed implementation details
+such as the proof format and nonce handling, which I approved at each step. Working this way
+let me spend my effort on the security design, the threat model and checking every claim
+against a test, and ship a working proof of concept on real TPM hardware.
+
 ## Ethics and scope
 
 `attack/steal.js` and `attack/replay.js` target only this project's own files, at a
